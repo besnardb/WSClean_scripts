@@ -1,0 +1,7 @@
+data_dir: "./dataset"
+output_dir: "./output"
+generate_dirty: false
+generate_clean: true
+niter: 50000
+mgain: 0.8
+auto_threshold: 1
