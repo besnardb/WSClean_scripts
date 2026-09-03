@@ -2,14 +2,16 @@ import os
 import argparse
 from utils import load_config, read_json
 from imager_wsclean import WscleanDirtyImager, WscleanImageCleaner
+from metrics import save_image, fits_to_np
 
 
 def main(cfg):
     for sample in os.listdir(cfg.data_dir):
         sample_path = os.path.join(cfg.data_dir, sample)
+        gt_path = os.path.join(sample_path, f"composite_{sample}.fits")
         ms_path = os.path.join(sample_path, f"composite_{sample}.ms")
         metadata_path = os.path.join(sample_path, f"composite_{sample}.meta.json")
-        output_fits_path = os.path.join(cfg.output_dir, sample)
+        output_fits_path = os.path.join(cfg.output_dir, sample, "wsclean")
         os.makedirs(output_fits_path, exist_ok=True)
 
         metadata = read_json(metadata_path)
@@ -32,6 +34,12 @@ def main(cfg):
                 auto_threshold=cfg.auto_threshold,
             )
             clean_imager.create_cleaned_image(ms_path, output_fits_path=output_fits_path)
+
+        if cfg.save_image:
+            x = fits_to_np(gt_path)
+            x_init = fits_to_np(os.path.join(output_fits_path, f"composite_{sample}_cleaned-dirty.fits"))
+            x_hat = fits_to_np(os.path.join(output_fits_path, f"composite_{sample}_cleaned-image.fits"))
+            save_image(out_path=os.path.join(output_fits_path, f"{sample}.png"), x=x, x_init=x_init, x_hat=x_hat, title=f"Sample {sample}", max_pixel=x.max(), min_pixel=x.min())
 
 
 if __name__ == "__main__":

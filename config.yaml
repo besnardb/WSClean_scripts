@@ -5,3 +5,4 @@ generate_clean: true
 niter: 50000
 mgain: 0.8
 auto_threshold: 1
+save_image: true
