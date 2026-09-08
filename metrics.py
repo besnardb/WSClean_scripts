@@ -27,7 +27,7 @@ def _log_stretch(image: np.ndarray, vmin: float, vmax: float, exponent: float = 
     through ``y = log(exponent * x + 1) / log(exponent + 1)``."""
     denom = max(vmax - vmin, 1e-12)
     normalized = np.clip((image - vmin) / denom, 0.0, 1.0)
-    return np.log1p(float(exponent) * normalized) / math.log1p(float(exponent)) * denom
+    return np.log1p(float(exponent) * normalized) / math.log1p(float(exponent))
 
 def fits_to_np(fits_path):
     with fits.open(fits_path, memmap=False) as hdul:
@@ -51,6 +51,8 @@ def save_image(
 
         matplotlib.use("Agg")
         import matplotlib.pyplot as plt
+        from matplotlib.colors import SymLogNorm
+        from matplotlib.ticker import FuncFormatter
     except Exception:
         return
 
@@ -67,12 +69,12 @@ def save_image(
     gt_log = _log_stretch(gt, vmin, vmax, exponent=log_exponent)
     init_log = _log_stretch(init, vmin, vmax, exponent=log_exponent)
     pred_log = _log_stretch(pred, vmin, vmax, exponent=log_exponent)
-    res_log = _log_stretch(res, vmin, vmax, exponent=log_exponent)
-    amin = 0.0
-    amax = 1.0
+    res_scale = float(np.max(np.abs(res)))
 
-    psnr = float(compute_psnr(x_hat, x).item())
-    psnr_init = float(compute_psnr(x_init, x).item())
+    res_norm = SymLogNorm(
+        linthresh=res_scale * 1e-2,
+        linscale=1.0,
+    )
 
 
     # Log-PSNR values
@@ -87,37 +89,32 @@ def save_image(
         else None
     )
 
-    init_lin_label = (
-        f"Init {psnr:.2f}dB" if psnr_init is not None else "Init"
-    )
     init_log_label = (
         f"Init {log_psnr_init:.2f}dB (log)" if log_psnr_init is not None else "Init (log)"
     )
-    panels_linear = [
-        ("GT (linear)", gt),
-        (f"{init_lin_label} (linear)", init),
-        (f"Pred {psnr:.2f}dB (linear)", pred),
-        ("Residual (linear)", res)
-    ]
     panels_log = [
         ("GT (log)", gt_log),
         (init_log_label, init_log),
         (f"Pred {log_psnr_pred:.2f}dB (log)", pred_log),
-        ("Residual (log)", res_log)
+        ("Residual (log)", res)
     ]
 
-    ncols = len(panels_linear)
+    ncols = len(panels_log) // 2
     fig, axes = plt.subplots(2, ncols, figsize=(4 * ncols, 8))
-    for ax, (name, image) in zip(axes[0], panels_linear):
-        im = ax.imshow(image, cmap="viridis", vmin=vmin, vmax=vmax)
-        ax.set_title(name, fontsize=9)
-        ax.axis("off")
-        fig.colorbar(im, ax=ax, fraction=0.046, pad=0.04)
-    for ax, (name, image) in zip(axes[1], panels_log):
-        im = ax.imshow(image, cmap="viridis", vmin=vmin, vmax=vmax)
-        ax.set_title(name, fontsize=9)
-        ax.axis("off")
-        fig.colorbar(im, ax=ax, fraction=0.046, pad=0.04)
+    for ax, (name, image) in zip(axes.flatten(), panels_log):
+        if name.startswith("Residual"):
+            im = ax.imshow(res, cmap="viridis",norm=res_norm)
+            ax.set_title(name, fontsize=9)
+            ax.axis("off")
+            cbar = fig.colorbar(im, ax=ax, fraction=0.046, pad=0.04)
+            cbar.ax.yaxis.set_major_formatter(
+                FuncFormatter(lambda x, pos: f"{x:g}")
+            )
+        else:
+            im = ax.imshow(image, cmap="viridis")#, vmin=vmin, vmax=vmax)
+            ax.set_title(name, fontsize=9)
+            ax.axis("off")
+            fig.colorbar(im, ax=ax, fraction=0.046, pad=0.04)
     fig.suptitle(title)
     fig.tight_layout()
     print(f"Saving image to {out_path}")

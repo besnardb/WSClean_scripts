@@ -6,7 +6,11 @@ from metrics import save_image, fits_to_np
 
 
 def main(cfg):
+    if os.path.exists(cfg.samples_dir):
+        val_samples = read_json(cfg.samples_dir)["val_samples"]
     for sample in os.listdir(cfg.data_dir):
+        if int(sample) not in val_samples:
+            continue
         sample_path = os.path.join(cfg.data_dir, sample)
         gt_path = os.path.join(sample_path, f"composite_{sample}.fits")
         ms_path = os.path.join(sample_path, f"composite_{sample}.ms")
