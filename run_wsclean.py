@@ -16,7 +16,7 @@ def main(cfg):
         ms_list = [f for f in os.listdir(sample_path) if f.endswith(".ms")]
         ms_paths = [os.path.join(sample_path, ms) for ms in ms_list]
         metadata_path = os.path.join(sample_path, f"composite_{sample}.meta.json")
-        output_fits_path = os.path.join(cfg.output_dir, sample, "wsclean")
+        output_fits_path = os.path.join(cfg.output_dir, "wsclean", sample)
         os.makedirs(output_fits_path, exist_ok=True)
 
         metadata = read_json(metadata_path)
