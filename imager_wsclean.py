@@ -73,19 +73,25 @@ class WscleanDirtyImager():
     @override
     def create_dirty_image(
         self,
-        ms_path: str,
+        ms_paths: list[str],
         /,
         *,
         output_fits_path: str = None,
     ):
         
-        fits_name = os.path.join(output_fits_path, os.path.basename(ms_path))
+        fits_name = os.path.join(output_fits_path, os.path.basename(ms_paths[0].split(".")[0] + "_dirty"))
+        ms_paths_str = " ".join(str(ms_path) for ms_path in ms_paths)
         command = _get_command_prefix() + (
             f"{_WSCLEAN_BINARY} "
             f"-name {fits_name} "
             f"-size {self.imaging_npixel} {self.imaging_npixel} "
-            f"-scale {math.degrees(self.imaging_cellsize)}deg "
-            f"{ms_path}"
+            #f"-scale {math.degrees(self.imaging_cellsize)}deg "
+            f"-scale {self.imaging_cellsize}asec "
+            +"-weight natural "
+            +"-v "
+            +"-pol I "
+            #+"-gridder idg -grid-with-beam "
+            + ms_paths_str
         )
         print(f"WSClean command: [{command}]")
         completed_process = subprocess.run(
@@ -93,10 +99,15 @@ class WscleanDirtyImager():
             shell=True,
             capture_output=True,
             text=True,
-            # Raises exception on return code != 0
-            check=True,
-            encoding='utf-8',
         )
+        if completed_process.returncode != 0:
+            print("STDOUT:")
+            print(completed_process.stdout)
+
+            print("STDERR:")
+            print(completed_process.stderr)
+
+        completed_process.check_returncode()
         print(f"WSClean output:\n[{completed_process.stdout}]")
 
 
@@ -136,12 +147,14 @@ class WscleanImageCleaner():
     @override
     def create_cleaned_image(
         self,
-        ms_path: str,
+        ms_paths: list[str],
         /,
         *,
         output_fits_path: str = None,
-    ):
-        fits_name = os.path.join(output_fits_path, os.path.basename(ms_path.split(".")[0] + "_cleaned"))
+    ):  
+
+        fits_name = os.path.join(output_fits_path, os.path.basename(ms_paths[0].split(".")[0] + "_cleaned"))
+        ms_paths_str = " ".join(str(ms_path) for ms_path in ms_paths)
         command = _get_command_prefix() + (
             f"{_WSCLEAN_BINARY} "
             + f"-name {fits_name} "
@@ -149,12 +162,15 @@ class WscleanImageCleaner():
             + f"-scale {math.degrees(self.imaging_cellsize)}deg "
             + (f"-niter {self.niter} " if self.niter is not None else "")
             + (f"-mgain {self.mgain} " if self.mgain is not None else "")
+            + "-multiscale "
+            + "-pol I "
+            + "-v "
             + (
                 f"-auto-threshold {self.auto_threshold} "
                 if self.auto_threshold is not None
                 else ""
             )
-            + ms_path
+            + ms_paths_str
         )
         print(f"WSClean command: [{command}]")
         completed_process = subprocess.run(

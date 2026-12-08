@@ -13,7 +13,8 @@ def main(cfg):
             continue
         sample_path = os.path.join(cfg.data_dir, sample)
         gt_path = os.path.join(sample_path, f"composite_{sample}.fits")
-        ms_path = os.path.join(sample_path, f"composite_{sample}.ms")
+        ms_list = [f for f in os.listdir(sample_path) if f.endswith(".ms")]
+        ms_paths = [os.path.join(sample_path, ms) for ms in ms_list]
         metadata_path = os.path.join(sample_path, f"composite_{sample}.meta.json")
         output_fits_path = os.path.join(cfg.output_dir, sample, "wsclean")
         os.makedirs(output_fits_path, exist_ok=True)
@@ -26,7 +27,7 @@ def main(cfg):
                 imaging_npixel=metadata["imaging_npixel"],
                 imaging_cellsize=metadata["imaging_cellsize"],
             )
-            dirty_imager.create_dirty_image(ms_path, output_fits_path=output_fits_path)
+            dirty_imager.create_dirty_image(ms_paths, output_fits_path=output_fits_path)
 
         if cfg.generate_clean:
             # Imaging using WSClean
@@ -37,10 +38,10 @@ def main(cfg):
                 mgain=cfg.mgain,
                 auto_threshold=cfg.auto_threshold,
             )
-            clean_imager.create_cleaned_image(ms_path, output_fits_path=output_fits_path)
+            clean_imager.create_cleaned_image(ms_paths, output_fits_path=output_fits_path)
 
         if cfg.save_image:
-            x = fits_to_np(gt_path)
+            x = fits_to_np(gt_path)  if os.path.exists(gt_path) else None
             x_init = fits_to_np(os.path.join(output_fits_path, f"composite_{sample}_cleaned-dirty.fits"))
             x_hat = fits_to_np(os.path.join(output_fits_path, f"composite_{sample}_cleaned-image.fits"))
             save_image(out_path=os.path.join(output_fits_path, f"{sample}.png"), x=x, x_init=x_init, x_hat=x_hat, title=f"Sample {sample}", max_pixel=x.max(), min_pixel=x.min())

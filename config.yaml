@@ -1,9 +1,9 @@
-data_dir: "./dataset"
-samples_dir: "./val_samples.json"
+data_dir: "/data/bbesnard/tmp/hugo_test"
+samples_dir: "/data/bbesnard/workspace/WSClean_scripts/val_samples.json"
 output_dir: "./output"
 generate_dirty: false
 generate_clean: true
 niter: 50000
 mgain: 0.8
 auto_threshold: 1
-save_image: true
+save_image: false
