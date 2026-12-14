@@ -11,13 +11,13 @@ def _log_stretch(
     """Log stretch: normalize to [0, 1] with (vmin, vmax) then map
     through ``y = log(exponent * x + 1) / log(exponent + 1)``."""
     denom = max(float(vmax) - float(vmin), 1e-12)
-    normalized = ((t - vmin) / denom).clamp(0.0, 1.0)
+    normalized = np.clip(((t - vmin) / denom), 0.0, 1.0)
     return np.log1p(float(exponent) * normalized) / math.log1p(float(exponent))
 
 def _signed_log_stretch(
     t, vmin, vmax, exponent: float = 1000.0
 ):
-    """Log stretch for losses: identical to ``_log_stretch_torch`` on
+    """Log stretch for losses: identical to ``_log_stretch`` on
     ``[vmin, vmax]`` but odd-symmetric below ``vmin`` and unclamped, so
     negative predictions keep a non-zero gradient instead of being ignored."""
     denom = max(float(vmax) - float(vmin), 1e-12)
@@ -38,17 +38,19 @@ def compute_log_psnr(
     """PSNR computed in the same log-stretched domain used for display."""
     log_x = _log_stretch(x, min_pixel, max_pixel, exponent=exponent)
     log_hat = _log_stretch(x_hat, min_pixel, max_pixel, exponent=exponent)
-    mse = ((log_hat - log_x) ** 2).mean().clamp(min=1e-30).item()
+    mse = np.clip(((log_hat - log_x) ** 2).mean(), a_min=1e-30, a_max=None).item()
     return 10.0 * math.log10(1.0 / mse)
 
-def _downsample(image, max_size: int):
+def _downsample(image: np.ndarray, max_size: int) -> np.ndarray:
+    """Block max-pooling over the last two axes (remainder rows/cols are dropped)."""
     height, width = image.shape[-2:]
     block_size = max(height, width) // max_size
     if block_size <= 1:
         return image
-    leading_dims = image.shape[:-2]
-    pooled = F.max_pool2d(image.reshape(-1, 1, height, width), kernel_size=block_size)
-    return pooled.reshape(*leading_dims, *pooled.shape[-2:])
+    out_h, out_w = height // block_size, width // block_size
+    cropped = image[..., : out_h * block_size, : out_w * block_size]
+    blocks = cropped.reshape(*image.shape[:-2], out_h, block_size, out_w, block_size)
+    return blocks.max(axis=(-3, -1))
 
 
 def _symmetric_limit(image: np.ndarray, percentile: float = 99.5) -> float:
@@ -141,6 +143,7 @@ def main(data_dir, output_dir):
         pred_path = sample / f"composite_{sample_id}_cleaned-image.fits"
 
         if not (gt_path.exists() and dirty_path.exists() and pred_path.exists()):
+            print(f"Skipping sample {sample_id}: missing files")
             continue
 
         gt = fits.getdata(gt_path)
@@ -149,6 +152,7 @@ def main(data_dir, output_dir):
         dirty = fits.getdata(dirty_path)
         pred = fits.getdata(pred_path)
 
+        print("Saving debug image for sample", sample_id)
         save_debug_image(
             out_path=sample_output_dir / f"{sample_id}_panels.png",
             x=gt,
@@ -157,7 +161,7 @@ def main(data_dir, output_dir):
             title=f"Sample {sample_id}",
             max_pixel=max_pixel,
             min_pixel=min_pixel,
-            exponent=10000.0,
+            log_exponent=10000.0,
         )
 
 
