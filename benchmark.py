@@ -133,7 +133,7 @@ def main(data_dir, output_dir):
         if not sample.is_dir():
             continue
         sample_id = int(sample.name)
-        sample_output_dir = output_dir / str(sample_id) / "wsclean"
+        sample_output_dir = output_dir / "wsclean" / str(sample_id)
         sample_output_dir.mkdir(parents=True, exist_ok=True)
 
         gt_path = sample / f"composite_{sample_id}.fits"
@@ -150,7 +150,7 @@ def main(data_dir, output_dir):
         pred = fits.getdata(pred_path)
 
         save_debug_image(
-            out_path=sample_output_dir / f"{sample_id}.png",
+            out_path=sample_output_dir / f"{sample_id}_panels.png",
             x=gt,
             x_init=dirty,
             x_hat=pred,
